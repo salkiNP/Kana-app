@@ -126,6 +126,31 @@ input.answer.bad{border-color:var(--bad);background:var(--bad-soft)}
 .ctrl .btn{margin-top:0;padding:13px 6px;font-size:15px}
 .credit{text-align:center;font-size:12px;color:var(--muted);margin-top:18px}
 .credit a{color:inherit}
+/* profiles */
+.who{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;color:var(--muted)}
+.who b{color:var(--ink)}
+.who button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:16px 0}
+.pbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:18px 10px;font:inherit;font-weight:700;font-size:17px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px}
+.pbtn .av{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:24px;font-weight:800}
+.pbtn.add .av{background:var(--line);color:var(--muted)}
+.field{display:block;margin:0 0 14px}
+.field span{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.field input{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);outline:none}
+.field input:focus{border-color:var(--accent)}
+.pinbox{display:block;width:12rem;margin:18px auto 8px;font:inherit;font-size:34px;letter-spacing:.6em;text-align:center;padding:12px 0 12px .6em;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);outline:none}
+.pinbox:focus{border-color:var(--accent)}
+.msg{min-height:24px;text-align:center;font-size:15px;margin:8px 0}
+.msg.err{color:var(--bad);font-weight:600}.msg.ok{color:var(--ok);font-weight:600}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:4px 0 14px}
+.check input{width:20px;height:20px;margin:1px 0 0;flex:none}
+.links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin-top:14px}
+.mrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0}
+.mrow b{flex:1;min-width:110px}
+.mrow input{width:7.5em;font:inherit;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.sbtn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 11px;font:inherit;font-size:14px;cursor:pointer}
+.sbtn.danger{color:var(--bad);border-color:var(--bad)}
 .hidden{display:none!important}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 </style>
@@ -135,6 +160,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 
 <!-- HOME -->
 <section id="home">
+  <div class="who" id="who"></div>
   <h1>Kana &amp; Kanji <span>練習</span></h1>
   <p class="sub">Öva hiragana, katakana och kanji (JLPT N5).</p>
 
@@ -178,6 +204,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
   </div>
   <footer>Tecken du svarar fel på kommer tillbaka oftare. Framstegen sparas på den här enheten.</footer>
 </section>
+
+<!-- PROFILES -->
+<section id="prof" class="hidden"></section>
 
 <!-- QUIZ -->
 <section id="quiz" class="hidden">
@@ -436,18 +465,21 @@ const store = {
   get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 };
-let prog = store.get("kk-progress",{});           // id -> {l:level 0-5, s:seen}
+let session = store.get("kk-session", null);      // {token, id, name} when logged in to a profile
+const progKey = () => session ? "kk-progress:"+session.id : "kk-progress";
+let prog = store.get(progKey(),{});               // id -> {l:level 0-5, s:seen, t:last change}
 let state = store.get("kk-state",{set:"hira", dir:"fwd", sel:{}});
 function selFor(set){
   if(!state.sel[set]) state.sel[set] = SETS[set].groups.map(g=>g.def);
   return state.sel[set];
 }
-const save = () => { store.set("kk-progress",prog); store.set("kk-state",state); };
+const save = () => { store.set(progKey(),prog); store.set("kk-state",state); };
 
 /* ---------- HELPERS ---------- */
 const $ = s => document.querySelector(s);
 const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
 const lvl = id => (prog[id]?.l) ?? 0;
+const seen = id => prog[id] && prog[id].s>0;
 const isKanji = () => SETS[state.set].kind==="kanji";
 const answerOf = it => it.r ?? it.m;           // romaji or Swedish meaning
 function pool(){
@@ -456,7 +488,7 @@ function pool(){
 }
 function pickWeighted(items, n){
   // items with low level are more likely; never-seen items get a boost
-  const w = items.map(it => { const p=prog[it.id]; return p ? Math.pow(6-p.l,2) : 20; });
+  const w = items.map(it => { const p=prog[it.id]; return p && p.s>0 ? Math.pow(6-p.l,2) : 20; });
   const out=[], used=new Set();
   while(out.length<n && used.size<items.length){
     let tot=0; w.forEach((x,i)=>{ if(!used.has(i)) tot+=x; });
@@ -468,8 +500,8 @@ function pickWeighted(items, n){
 }
 function mark(it, ok){
   const p = prog[it.id] || {l:0,s:0};
-  p.s++; p.l = ok ? Math.min(5,p.l+1) : Math.max(0, p.l>=3?1:0);
-  prog[it.id]=p; save();
+  p.s++; p.l = ok ? Math.min(5,p.l+1) : Math.max(0, p.l>=3?1:0); p.t=Date.now();
+  prog[it.id]=p; save(); scheduleSync();
 }
 function speak(text){
   try{
@@ -485,6 +517,7 @@ function accepted(it){ const r=it.r; return [r, ...(ALT[r]||[])]; }
 
 /* ---------- HOME ---------- */
 function renderHome(){
+  renderWho();
   document.querySelectorAll("#setTabs button").forEach(b=>b.classList.toggle("on", b.dataset.set===state.set));
   const k = isKanji();
   $("#dirFwd").textContent = k ? "日 → betydelse" : (state.set==="kata"?"ア → a":"あ → a");
@@ -517,8 +550,9 @@ $("#allOn").onclick=()=>{ state.sel[state.set]=SETS[state.set].groups.map(()=>tr
 $("#allOff").onclick=()=>{ state.sel[state.set]=SETS[state.set].groups.map(()=>false); save(); renderHome(); };
 $("#reset").onclick=()=>{
   if(!confirmReset()) return;
-  Object.keys(prog).forEach(id=>{ if(SETS[state.set].groups.some(g=>g.items.some(i=>i.id===id))) delete prog[id]; });
-  save(); renderHome();
+  const now=Date.now();
+  SETS[state.set].groups.forEach(g=>g.items.forEach(i=>{ [i.id,"w:"+i.id].forEach(id=>{ if(prog[id]) prog[id]={l:0,s:0,t:now}; }); }));
+  save(); scheduleSync(); renderHome();
 };
 let resetArmed=false;
 function confirmReset(){ // two-tap confirm instead of a browser dialog
@@ -532,7 +566,7 @@ document.querySelectorAll(".mode").forEach(m=>m.onclick=()=>{ if(!m.disabled) st
 
 /* ---------- SESSION ---------- */
 let S = null;
-function show(id){ ["home","quiz","write","result"].forEach(x=>$("#"+x).classList.toggle("hidden", x!==id)); window.scrollTo(0,0); }
+function show(id){ ["home","prof","quiz","write","result"].forEach(x=>$("#"+x).classList.toggle("hidden", x!==id)); window.scrollTo(0,0); }
 function start(mode){
   if(mode==="learn" || mode==="wtest") return startWrite(mode);
   const items = pool(); if(!items.length) return;
@@ -917,7 +951,175 @@ function testChar(){
 }
 $("#wQuit").onclick=()=>{ clearTimeout(playTimer); detachDraw(); show("home"); renderHome(); };
 
-renderHome();
+/* ---------- PROFILES & SYNC ---------- */
+const COLORS=["#c8102e","#2563eb","#0f766e","#9333ea","#d97706","#be185d","#4d7c0f","#0369a1"];
+const colorFor = name => COLORS[[...name].reduce((a,c)=>a+c.codePointAt(0),0)%COLORS.length];
+const esc = t => String(t).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let syncStatus = "";
+async function api(method, path, body, opts={}){
+  try{
+    const headers={"content-type":"application/json"};
+    if(opts.auth && session) headers.authorization="Bearer "+session.token;
+    const r=await fetch("/api/"+path,{method,headers,body:body?JSON.stringify(body):undefined,keepalive:!!opts.keepalive,cache:"no-store"});
+    let data={}; try{ data=await r.json(); }catch(e){}
+    if(!r.ok && !data.error) data.error = r.status===404 ? "Servern för profiler hittades inte." : "Något gick fel ("+r.status+").";
+    return {ok:r.ok, status:r.status, data};
+  }catch(e){ return {ok:false, status:0, data:{error:"Ingen kontakt med servern. Är du ansluten till internet?"}}; }
+}
+function mergeProg(a={}, b={}){
+  const out={...a};
+  for(const [k,v] of Object.entries(b)){ const o=out[k];
+    if(!o || (v.t||0)>(o.t||0) || (!v.t && !o.t && (v.s||0)>(o.s||0))) out[k]=v; }
+  return out;
+}
+let syncTimer=null, syncing=false;
+function scheduleSync(){ if(!session) return; clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(), 4000); }
+async function syncNow(keepalive){
+  if(!session || syncing) return;
+  syncing=true; clearTimeout(syncTimer);
+  const r=await api("PUT","progress",{progress:prog},{auth:true,keepalive});
+  syncing=false;
+  if(r.ok){ prog=mergeProg(r.data.progress||{}, prog); save(); syncStatus="synkat"; }
+  else if(r.status===401){ syncStatus=""; session=null; store.set("kk-session",null); showProfiles("Du har loggats ut. Logga in igen."); return; }
+  else syncStatus="sparas på enheten";
+  if(!$("#home").classList.contains("hidden")) renderHome();
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") syncNow(true); });
+window.addEventListener("online",()=>syncNow());
+
+function renderWho(){
+  const w=$("#who");
+  if(session){
+    w.innerHTML=`<span>Övar: <b>${esc(session.name)}</b>${syncStatus?` · ${syncStatus}`:""}</span><button id="switchProf">Byt profil</button>`;
+  } else w.innerHTML=`<span>Övar utan profil – sparas bara på den här enheten</span><button id="switchProf">Logga in</button>`;
+  $("#switchProf").onclick=logout;
+}
+async function logout(){
+  if(session){ await syncNow(true); }
+  session=null; store.set("kk-session",null); prog=store.get(progKey(),{});
+  showProfiles();
+}
+function useProfile(profile, token, serverProg){
+  session={token, id:profile.id, name:profile.name}; store.set("kk-session",session);
+  prog=mergeProg(store.get(progKey(),{}), serverProg||{}); save();
+  syncStatus=""; show("home"); renderHome(); syncNow();
+}
+function useGuest(){ session=null; store.set("kk-session",null); prog=store.get(progKey(),{}); show("home"); renderHome(); }
+
+async function showProfiles(note){
+  show("prof"); const el=$("#prof");
+  el.innerHTML=`<h1>Vem övar? <span>練習</span></h1><p class="sub">${note?esc(note):"Välj din profil."}</p><p class="msg">Hämtar profiler…</p>`;
+  const r=await api("GET","profiles");
+  if(!r.ok){
+    el.innerHTML=`<h1>Vem övar? <span>練習</span></h1><p class="msg err">${esc(r.data.error)}</p>
+      <button class="btn" id="pRetry">Försök igen</button><button class="btn ghost" id="pGuest">Öva utan profil</button>`;
+    $("#pRetry").onclick=()=>showProfiles(note); $("#pGuest").onclick=useGuest; return;
+  }
+  const list=r.data.profiles||[];
+  el.innerHTML=`<h1>Vem övar? <span>練習</span></h1><p class="sub">${note?esc(note):list.length?"Välj din profil och skriv din PIN-kod.":"Det finns inga profiler än. Skapa den första!"}</p>
+    <div class="plist">${list.map(p=>`<button class="pbtn" data-id="${esc(p.id)}"><span class="av" style="background:${colorFor(p.name)}">${esc([...p.name][0].toUpperCase())}</span>${esc(p.name)}</button>`).join("")}
+      <button class="pbtn add" id="pNew"><span class="av">+</span>Ny profil</button></div>
+    <div class="links"><button class="linkbtn" id="pManage">Hantera profiler</button><button class="linkbtn" id="pGuest">Öva utan profil</button></div>`;
+  el.querySelectorAll(".pbtn[data-id]").forEach(b=>b.onclick=()=>pinView(list.find(p=>p.id===b.dataset.id)));
+  $("#pNew").onclick=newProfileView; $("#pManage").onclick=manageView; $("#pGuest").onclick=useGuest;
+}
+function pinView(p){
+  const el=$("#prof");
+  el.innerHTML=`<div class="top"><button class="x" id="pBack" aria-label="Tillbaka">‹</button><div style="flex:1"></div></div>
+    <div style="text-align:center"><div class="pbtn" style="border:0;background:none;cursor:default"><span class="av" style="background:${colorFor(p.name)}">${esc([...p.name][0].toUpperCase())}</span>${esc(p.name)}</div>
+    <p class="sub" style="margin:0">Skriv din fyrsiffriga PIN-kod</p></div>
+    <input class="pinbox" id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN-kod">
+    <p class="msg" id="pinMsg"></p>`;
+  const inp=$("#pinIn"); $("#pBack").onclick=()=>showProfiles();
+  let busy=false;
+  inp.oninput=async()=>{
+    inp.value=inp.value.replace(/\D/g,"").slice(0,4);
+    if(inp.value.length<4 || busy) return;
+    busy=true; $("#pinMsg").className="msg"; $("#pinMsg").textContent="Loggar in…";
+    const r=await api("POST","login",{id:p.id,pin:inp.value}); busy=false;
+    if(r.ok){
+      session={token:r.data.token,id:p.id,name:p.name};
+      const pr=await api("GET","progress",null,{auth:true});
+      useProfile(r.data.profile, r.data.token, pr.ok?pr.data.progress:{});
+    } else { $("#pinMsg").className="msg err"; $("#pinMsg").textContent=r.data.error; inp.value=""; inp.focus(); }
+  };
+  setTimeout(()=>inp.focus(),50);
+}
+function newProfileView(){
+  const el=$("#prof"), guestProg=store.get("kk-progress",{}), hasGuest=Object.keys(guestProg).length>0;
+  el.innerHTML=`<div class="top"><button class="x" id="pBack" aria-label="Tillbaka">‹</button><div style="flex:1"></div></div>
+    <h1>Ny profil</h1><p class="sub">Bara den som kan huvudlösenordet kan skapa profiler.</p>
+    <form id="npForm" autocomplete="off">
+      <label class="field"><span>Namn</span><input id="npName" maxlength="20" required></label>
+      <label class="field"><span>PIN-kod (fyra siffror)</span><input id="npPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+      <label class="field"><span>Upprepa PIN-koden</span><input id="npPin2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+      <label class="field"><span>Huvudlösenord</span><input id="npMaster" type="password" autocomplete="off" required></label>
+      ${hasGuest?`<label class="check"><input type="checkbox" id="npImport"><span>Ta med framstegen som redan finns på den här enheten (från övning utan profil)</span></label>`:""}
+      <p class="msg" id="npMsg"></p>
+      <button class="btn" type="submit">Skapa profil</button>
+    </form>`;
+  $("#pBack").onclick=()=>showProfiles();
+  $("#npForm").onsubmit=async e=>{
+    e.preventDefault(); const m=$("#npMsg"); m.className="msg err";
+    const name=$("#npName").value.trim(), pin=$("#npPin").value, pin2=$("#npPin2").value;
+    if(!name) return m.textContent="Skriv ett namn.";
+    if(!/^\d{4}$/.test(pin)) return m.textContent="PIN-koden ska vara fyra siffror.";
+    if(pin!==pin2) return m.textContent="PIN-koderna är inte likadana.";
+    m.className="msg"; m.textContent="Skapar profil…";
+    const progress = $("#npImport")?.checked ? guestProg : {};
+    const r=await api("POST","profiles",{master:$("#npMaster").value,name,pin,progress});
+    if(!r.ok){ m.className="msg err"; m.textContent=r.data.error; return; }
+    useProfile(r.data.profile, r.data.token, progress);
+  };
+  setTimeout(()=>$("#npName").focus(),50);
+}
+function manageView(){
+  const el=$("#prof"); let master="";
+  el.innerHTML=`<div class="top"><button class="x" id="pBack" aria-label="Tillbaka">‹</button><div style="flex:1"></div></div>
+    <h1>Hantera profiler</h1><p class="sub">Byt PIN-kod, ändra namn eller ta bort profiler.</p>
+    <form id="mForm"><label class="field"><span>Huvudlösenord</span><input id="mMaster" type="password" autocomplete="off" required></label>
+    <p class="msg" id="mMsg"></p><button class="btn" type="submit">Fortsätt</button></form><div id="mList"></div>`;
+  $("#pBack").onclick=()=>showProfiles();
+  const load=async()=>{
+    const r=await api("POST","admin",{master,action:"check"}), m=$("#mMsg");
+    if(!r.ok){ m.className="msg err"; m.textContent=r.data.error; return; }
+    $("#mForm").classList.add("hidden");
+    const list=r.data.profiles;
+    $("#mList").innerHTML = `<div class="card">${list.length?list.map(p=>`<div class="mrow" data-id="${esc(p.id)}"><b>${esc(p.name)}</b>
+        <input placeholder="Ny PIN" inputmode="numeric" maxlength="4" class="mPin"><button class="sbtn mSetPin">Spara PIN</button>
+        <button class="sbtn mRename">Byt namn</button><button class="sbtn danger mDel">Ta bort</button></div>`).join(""):"<p class='small'>Inga profiler ännu.</p>"}</div>
+      <p class="msg" id="mMsg2"></p>`;
+    const say=(t,ok)=>{ const x=$("#mMsg2"); x.className="msg "+(ok?"ok":"err"); x.textContent=t; };
+    $("#mList").querySelectorAll(".mrow").forEach(row=>{
+      const id=row.dataset.id, name=row.querySelector("b").textContent;
+      row.querySelector(".mSetPin").onclick=async()=>{
+        const pin=row.querySelector(".mPin").value;
+        if(!/^\d{4}$/.test(pin)) return say("PIN-koden ska vara fyra siffror.");
+        const r=await api("POST","admin",{master,action:"setpin",id,pin}); r.ok?say(`Ny PIN-kod sparad för ${name}.`,true):say(r.data.error);
+        row.querySelector(".mPin").value="";
+      };
+      row.querySelector(".mRename").onclick=async()=>{
+        const b=row.querySelector("b"); if(b.querySelector("input")) return;
+        b.innerHTML=`<input value="${esc(name)}" maxlength="20" style="width:100%">`; const inp=b.querySelector("input"); inp.focus();
+        const done=async()=>{ const nn=inp.value.trim(); if(!nn||nn===name){ load(); return; }
+          const r=await api("POST","admin",{master,action:"rename",id,name:nn}); if(r.ok){ if(session&&session.id===id){ session.name=nn; store.set("kk-session",session);} load(); setTimeout(()=>say("Namnet är ändrat.",true),50); } else say(r.data.error); };
+        inp.onkeydown=e=>{ if(e.key==="Enter") done(); }; inp.onblur=done;
+      };
+      let armed=false;
+      row.querySelector(".mDel").onclick=async e=>{
+        const btn=e.currentTarget;
+        if(!armed){ armed=true; btn.textContent="Tryck igen för att ta bort"; say(`${name} och alla framsteg tas bort för gott.`); setTimeout(()=>{armed=false;btn.textContent="Ta bort";},4000); return; }
+        const r=await api("POST","admin",{master,action:"delete",id});
+        if(r.ok){ if(session&&session.id===id){ session=null; store.set("kk-session",null); } try{ localStorage.removeItem("kk-progress:"+id); }catch(e){} load(); setTimeout(()=>say(`${name} är borttagen.`,true),50); }
+        else say(r.data.error);
+      };
+    });
+  };
+  $("#mForm").onsubmit=e=>{ e.preventDefault(); master=$("#mMaster").value; load(); };
+  setTimeout(()=>$("#mMaster").focus(),50);
+}
+
+if(session){ show("home"); renderHome(); syncNow(); } else showProfiles();
 try{ if("speechSynthesis" in window) speechSynthesis.getVoices(); }catch(e){}
 try{ if("serviceWorker" in navigator && location.protocol==="https:" && window.top===window.self) navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){}
 </script>
