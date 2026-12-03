@@ -502,7 +502,8 @@ function next(){
   const pm=$("#promptMain"), ph=$("#promptHint");
   if(fwd || S.mode==="type"){ pm.className="big"; pm.textContent=it.ch; ph.textContent = S.mode==="type" ? "Hur uttalas tecknet?" : (k?"Vad betyder tecknet?":"Hur uttalas tecknet?"); }
   else { pm.className="bigtxt"; pm.textContent=answerOf(it); ph.textContent = k ? "Vilket kanji betyder detta?" : "Vilket tecken är detta?"; }
-  $("#speak").classList.toggle("hidden", !fwd && S.mode==="mc");
+  // kana: no speaker button – the sound plays after answering instead
+  $("#speak").classList.toggle("hidden", !k || (!fwd && S.mode==="mc"));
   $("#speak").onclick=()=>speak(it.ch);
   const area=$("#answerArea"); area.innerHTML="";
   if(S.mode==="mc") renderMC(it, area);
@@ -578,7 +579,7 @@ function result(it, ok, manualNext){
   if(ok){ fb.innerHTML = `<span style="color:var(--ok);font-weight:700">Rätt!</span>`; }
   else { fb.innerHTML = `<span style="color:var(--bad);font-weight:700">Fel</span> – <b>${it.ch}</b> = ${answerOf(it)}`; }
   if(isKanji()) revealInfo(it);
-  if(S.dir==="fwd" || S.mode==="type") speak(it.ch);
+  if(!isKanji() || S.dir==="fwd" || S.mode==="type") speak(it.ch);
   if(manualNext) return;
   if(isKanji()){
     const b=document.createElement("button"); b.className="btn"; b.textContent="Nästa";
