@@ -98,6 +98,34 @@ input.answer.bad{border-color:var(--bad);background:var(--bad-soft)}
 .missed{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
 .missed span{font-family:var(--jp);font-size:22px;background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:4px 10px}
 .missed small{font-family:-apple-system,sans-serif;font-size:12px;margin-left:4px}
+/* writing */
+.wprompt{text-align:center;margin:0 0 12px;min-height:64px}
+.wprompt .big2{font-size:30px;font-weight:800;line-height:1.15}
+.wprompt .big2.jp{font-family:var(--jp);font-weight:500;font-size:38px}
+.wprompt .sm{color:var(--muted);font-size:14px}
+.pad{width:min(100%,380px);aspect-ratio:1;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:20px;
+  touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.pad svg{width:100%;height:100%;display:block}
+.pad .grid-l{stroke:var(--line);stroke-width:.5;stroke-dasharray:2 2;fill:none}
+.pad .sg{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:3.4}
+.pad .guide{stroke:var(--ink);opacity:.12}
+.pad .done{stroke:var(--ink)}
+.pad .cur{stroke:var(--accent);stroke-width:4}
+.pad .hintp{stroke:var(--accent);opacity:.45;stroke-width:4}
+.pad .user{stroke:#2563eb;stroke-width:3.4;opacity:.85}
+.pad .bad{stroke:var(--bad);opacity:.6}
+.pad .badge circle{fill:var(--accent)}
+.pad .badge text{fill:#fff;font:700 5.5px -apple-system,sans-serif;text-anchor:middle;dominant-baseline:central}
+.pad .arrow{fill:var(--accent)}
+.pad .pulse{animation:pulse 1.1s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{50%{transform:scale(1.35);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.pad .pulse{animation:none}}
+.winfo{text-align:center;min-height:48px;margin:12px 4px 4px;font-size:16px}
+.winfo .ok{color:var(--ok);font-weight:700}.winfo .err{color:var(--bad);font-weight:700}
+.ctrl{display:flex;gap:8px;margin-top:8px}
+.ctrl .btn{margin-top:0;padding:13px 6px;font-size:15px}
+.credit{text-align:center;font-size:12px;color:var(--muted);margin-top:18px}
+.credit a{color:inherit}
 .hidden{display:none!important}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
 </style>
@@ -137,6 +165,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
     <button class="mode" data-mode="flash"><span class="ic">札</span><span><b>Flashkort</b><small>Vänd kortet och bedöm själv</small></span></button>
   </div>
 
+  <p class="label" style="margin:22px 0 10px">Skriva tecken</p>
+  <div class="modes">
+    <button class="mode" data-mode="learn"><span class="ic">書</span><span><b>Lär dig skriva</b><small>Se streckordning och riktning, spåra sedan själv</small></span></button>
+    <button class="mode" data-mode="wtest"><span class="ic">✎</span><span><b>Skrivtest</b><small>Skriv tecknet ur minnet – 10 tecken</small></span></button>
+  </div>
+
   <div class="card" style="margin-top:14px">
     <div class="row"><p class="label">Dina framsteg</p><button class="linkbtn" id="reset">Nollställ</button></div>
     <div class="grid" id="progress"></div>
@@ -160,6 +194,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
   </div>
   <div id="answerArea"></div>
   <div class="feedback" id="feedback"></div>
+</section>
+
+<!-- WRITE -->
+<section id="write" class="hidden">
+  <div class="top">
+    <button class="x" id="wQuit" aria-label="Avsluta">✕</button>
+    <div class="bar"><div id="wBar"></div></div>
+    <div class="count" id="wCount"></div>
+  </div>
+  <div class="wprompt" id="wPrompt"></div>
+  <div class="pad" id="wPad"><svg id="wSvg" viewBox="0 0 109 109" aria-label="Skrivyta"></svg></div>
+  <p class="winfo" id="wInfo"></p>
+  <div id="wCtrl"></div>
+  <p class="credit">Streckdata: <a href="https://kanjivg.tagaini.net" target="_blank" rel="noopener">KanjiVG</a> (CC BY-SA 3.0)</p>
 </section>
 
 <!-- RESULT -->
@@ -484,8 +532,9 @@ document.querySelectorAll(".mode").forEach(m=>m.onclick=()=>{ if(!m.disabled) st
 
 /* ---------- SESSION ---------- */
 let S = null;
-function show(id){ ["home","quiz","result"].forEach(x=>$("#"+x).classList.toggle("hidden", x!==id)); window.scrollTo(0,0); }
+function show(id){ ["home","quiz","write","result"].forEach(x=>$("#"+x).classList.toggle("hidden", x!==id)); window.scrollTo(0,0); }
 function start(mode){
+  if(mode==="learn" || mode==="wtest") return startWrite(mode);
   const items = pool(); if(!items.length) return;
   const n = Math.min(20, mode==="flash" ? items.length : Math.max(items.length, 10));
   let qs = pickWeighted(items, Math.min(n, items.length));
@@ -598,6 +647,275 @@ function finish(){
 $("#quit").onclick=()=>{ show("home"); renderHome(); };
 $("#again").onclick=()=>start(S.mode);
 $("#toHome").onclick=()=>{ show("home"); renderHome(); };
+
+/* ---------- WRITING ---------- */
+const NS="http://www.w3.org/2000/svg";
+let STROKES=null;
+async function loadStrokes(){
+  if(STROKES) return STROKES;
+  try{ const r=await fetch("strokes.json"); if(r.ok) STROKES=await r.json(); }catch(e){}
+  return STROKES;
+}
+// measure KanjiVG paths (109×109 box) with a hidden svg
+const meas=(()=>{ const s=document.createElementNS(NS,"svg"); s.setAttribute("width","0"); s.setAttribute("height","0");
+  s.style.position="absolute"; s.style.visibility="hidden"; const p=document.createElementNS(NS,"path"); s.appendChild(p); document.body.appendChild(s); return p; })();
+const sampleCache=new Map();
+function sample(d,n=32){
+  const key=n+"|"+d; if(sampleCache.has(key)) return sampleCache.get(key);
+  meas.setAttribute("d",d); const L=meas.getTotalLength(), pts=[];
+  for(let i=0;i<n;i++){ const q=meas.getPointAtLength(L*i/(n-1)); pts.push([q.x,q.y]); }
+  const r={pts,L}; sampleCache.set(key,r); return r;
+}
+function resample(pts,n=32){
+  if(pts.length<2) return Array(n).fill(pts[0]||[0,0]);
+  const cum=[0]; for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const L=cum[cum.length-1], out=[]; let j=0;
+  for(let i=0;i<n;i++){ const t=L*i/(n-1); while(j<cum.length-2 && cum[j+1]<t) j++;
+    const seg=cum[j+1]-cum[j]||1, f=Math.min(1,Math.max(0,(t-cum[j])/seg));
+    out.push([pts[j][0]+(pts[j+1][0]-pts[j][0])*f, pts[j][1]+(pts[j+1][1]-pts[j][1])*f]); }
+  return out;
+}
+const plen=pts=>pts.reduce((a,p,i)=>i?a+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]):0,0);
+const mdist=(a,b)=>a.reduce((s,p,i)=>s+Math.hypot(p[0]-b[i][0],p[1]-b[i][1]),0)/a.length;
+const smooth=pts=>pts.map((p,i)=>{ const a=pts[Math.max(0,i-2)], c=pts[Math.min(pts.length-1,i+2)], b=pts[Math.max(0,i-1)], d=pts[Math.min(pts.length-1,i+1)];
+  return [(a[0]+b[0]+p[0]+d[0]+c[0])/5,(a[1]+b[1]+p[1]+d[1]+c[1])/5]; });
+const centroid=p=>p.reduce((a,q)=>[a[0]+q[0]/p.length,a[1]+q[1]/p.length],[0,0]);
+const thrFor=L=>Math.max(15,Math.min(25,13.5+L*0.13));
+// how well does drawn stroke u fit expected stroke d? lower is better
+function fit(u, uL, d){
+  const e=sample(d);
+  if(e.L<14){ const cu=centroid(u), ce=centroid(e.pts);
+    const dist=Math.hypot(cu[0]-ce[0],cu[1]-ce[1]) + Math.max(0,uL-e.L-25)*0.5;
+    const s=e.pts[0], t=e.pts[e.pts.length-1], us=u[0], ut=u[u.length-1];
+    const rev = e.L>=6 && uL>3 && ((ut[0]-us[0])*(t[0]-s[0])+(ut[1]-us[1])*(t[1]-s[1]))<0;
+    return {f:rev?99:dist, r:rev?dist:99, thr:12};
+  }
+  const short = uL<e.L*0.45 || uL>e.L*2.2 ? 99 : 0;
+  // tolerate a drawing that is shifted a little: compare shapes after aligning centres
+  const cu=centroid(u), ce=centroid(e.pts), off=Math.hypot(cu[0]-ce[0],cu[1]-ce[1]);
+  const sh=e.pts.map(q=>[q[0]+cu[0]-ce[0],q[1]+cu[1]-ce[1]]);
+  return {f:Math.min(mdist(u,e.pts), off<16?mdist(u,sh)+off*0.45:99)+short,
+          r:Math.min(mdist(u,[...e.pts].reverse()), off<16?mdist(u,[...sh].reverse())+off*0.45:99)+short, thr:thrFor(e.L)};
+}
+// compare a drawn stroke with expected stroke k: ok / dir / order / shape
+function judge(user, strokes, k, shift){
+  let raw=user.length>6?smooth(user):user;
+  if(shift) raw=raw.map(q=>[q[0]-shift[0],q[1]-shift[1]]);
+  const u=resample(raw), uL=plen(raw);
+  const here=fit(u,uL,strokes[k]);
+  // does a later stroke fit better? then it is drawn in the wrong order
+  let best=null;
+  for(let j=0;j<strokes.length;j++){ if(j===k) continue; const o=fit(u,uL,strokes[j]);
+    if(o.f<o.thr && (!best || o.f<best.f)) best={j, f:o.f}; }
+  if(here.f<here.thr && (!best || here.f<=best.f)) return {ok:true};
+  if(best) return {ok:false, why: best.j<k ? "again" : "order", j:best.j};
+  if(here.r<here.thr) return {ok:false, why:"dir"};
+  return {ok:false, why:"shape"};
+}
+// plain-language instruction for a stroke
+function describe(d){
+  const {pts,L}=sample(d), s=pts[0], e=pts[pts.length-1];
+  const v=s[1]<40?"uppe":s[1]>70?"nere":"", h=s[0]<40?"till vänster":s[0]>70?"till höger":"";
+  const where = !v&&!h ? "i mitten" : !h ? v+" i mitten" : !v ? "i mitten "+h : v+" "+h;
+  if(L<12) return `Gör ett kort streck ${where}.`;
+  const dx=e[0]-s[0], dy=e[1]-s[1], chord=Math.hypot(dx,dy);
+  let dir;
+  if(chord<L*0.35) dir="och följ kurvan runt";
+  else { const H=dx>0?"åt höger":"åt vänster", V=dy>0?"nedåt":"uppåt";
+    dir = Math.abs(dx)>2*Math.abs(dy) ? "och dra "+H : Math.abs(dy)>2*Math.abs(dx) ? "och dra "+V : `och dra snett ${V} ${H}`;
+    if(L>chord*1.3) dir+=" i en böj"; }
+  return `Börja ${where} ${dir}.`;
+}
+function svgEl(tag,attrs){ const el=document.createElementNS(NS,tag); for(const k in attrs) el.setAttribute(k,attrs[k]); return el; }
+function animatePath(p, ms){
+  const L=p.getTotalLength(); p.style.strokeDasharray=L; p.style.strokeDashoffset=L;
+  p.getBoundingClientRect();
+  p.style.transition=`stroke-dashoffset ${ms||Math.max(350,L*9)}ms ease-in-out`; p.style.strokeDashoffset=0;
+}
+function badge(svg, d, n, pulse){
+  const s=sample(d).pts[0], g=svgEl("g",{class:"badge"+(pulse?" pulse":"")});
+  g.append(svgEl("circle",{cx:s[0],cy:s[1],r:4.6}));
+  const t=svgEl("text",{x:s[0],y:s[1]+.3}); t.textContent=n; g.append(t); svg.append(g);
+}
+function arrowAt(svg, d){
+  const {pts}=sample(d,40), a=pts[pts.length-4], b=pts[pts.length-1];
+  const ang=Math.atan2(b[1]-a[1],b[0]-a[0]), ux=Math.cos(ang), uy=Math.sin(ang);
+  // arrowhead just past the stroke end, so it is not hidden by the rounded line cap
+  const base=[b[0]+ux*2.2,b[1]+uy*2.2], tip=[b[0]+ux*8,b[1]+uy*8];
+  const p=[tip,[base[0]-uy*3.6,base[1]+ux*3.6],[base[0]+uy*3.6,base[1]-ux*3.6]];
+  svg.append(svgEl("polygon",{class:"arrow",points:p.map(q=>q.join(",")).join(" ")}));
+}
+function baseSvg(){
+  const svg=$("#wSvg"); svg.innerHTML="";
+  svg.append(svgEl("path",{class:"grid-l",d:"M54.5 4V105M4 54.5H105"}));
+  return svg;
+}
+
+let WS=null; // writing session
+async function startWrite(kind){
+  const data=await loadStrokes();
+  const items=pool().filter(it=>it.ch.length===1 && data && data[it.ch]);
+  if(!data){ alertMsg("Kunde inte ladda streckdatan. Kontrollera internetanslutningen och försök igen."); return; }
+  if(!items.length){ alertMsg("Välj minst en grupp med enskilda tecken."); return; }
+  WS={kind, items, set:state.set};
+  if(kind==="learn"){ WS.i=0; show("write"); learnChar(); }
+  else {
+    const n=Math.min(10,items.length);
+    S={mode:"wtest", qs:shuffle(pickWeighted(items.map(it=>({...it,id:"w:"+it.id})),n)), i:0, right:0, missed:[], set:state.set, dir:state.dir};
+    show("write"); testChar();
+  }
+}
+function alertMsg(t){ $("#selCount").textContent=t; }
+function promptFor(it, kind){
+  const k=isKanji(), setName={hira:"hiragana",kata:"katakana",kanji:"kanji"}[state.set];
+  if(kind==="learn") return `<div class="big2 jp">${it.ch}</div><div class="sm">${k?it.m+" · "+(it.kun||it.on):it.r}</div>`;
+  let main = k ? it.m : it.r;
+  if(!k && (it.ch==="ぢ"||it.ch==="ヂ")) main+=" (d-raden)";
+  if(!k && (it.ch==="づ"||it.ch==="ヅ")) main+=" (d-raden)";
+  const sub = k ? `läsning: ${it.kun||it.on}` : `skriv på ${setName}`;
+  return `<div class="sm">Skriv tecknet för</div><div class="big2">${main}</div><div class="sm">${sub}</div>`;
+}
+
+/* --- learn: show stroke by stroke, then trace --- */
+function learnChar(){
+  const it=WS.items[WS.i], st=STROKES[it.ch];
+  WS.step=0; WS.tracing=false;
+  $("#wBar").style.width=((WS.i+1)/WS.items.length*100)+"%";
+  $("#wCount").textContent=`${WS.i+1}/${WS.items.length}`;
+  $("#wPrompt").innerHTML=promptFor(it,"learn");
+  detachDraw();
+  showStep(true);
+  const c=$("#wCtrl"); c.innerHTML=`
+    <div class="ctrl"><button class="btn ghost" id="lPrev">◀ Streck</button><button class="btn" id="lNext">Nästa streck ▶</button></div>
+    <div class="ctrl"><button class="btn ghost" id="lPlay">↻ Visa alla</button><button class="btn ghost" id="lTrace">✎ Spåra själv</button></div>
+    <div class="ctrl"><button class="btn ghost" id="cPrev">‹ Förra tecknet</button><button class="btn ghost" id="cNext">Nästa tecken ›</button></div>`;
+  $("#lPrev").onclick=()=>{ if(WS.step>0){ WS.step--; showStep(true); } };
+  $("#lNext").onclick=()=>{ if(WS.step<st.length-1){ WS.step++; showStep(true); } else startTrace(); };
+  $("#lPlay").onclick=playAll;
+  $("#lTrace").onclick=startTrace;
+  $("#cPrev").onclick=()=>{ WS.i=(WS.i-1+WS.items.length)%WS.items.length; learnChar(); };
+  $("#cNext").onclick=()=>{ WS.i=(WS.i+1)%WS.items.length; learnChar(); };
+  speak(it.ch);
+}
+function showStep(anim){
+  const it=WS.items[WS.i], st=STROKES[it.ch], k=WS.step, svg=baseSvg();
+  st.forEach((d,i)=>{ if(i>k) svg.append(svgEl("path",{class:"sg guide",d})); });
+  st.forEach((d,i)=>{ if(i<k) svg.append(svgEl("path",{class:"sg done",d})); });
+  const cur=svgEl("path",{class:"sg cur",d:st[k]}); svg.append(cur);
+  if(anim) animatePath(cur);
+  arrowAt(svg,st[k]); badge(svg,st[k],k+1);
+  $("#wInfo").innerHTML=`<b>Streck ${k+1} av ${st.length}:</b> ${describe(st[k])}`;
+  const nb=$("#lNext"); if(nb) nb.textContent = k<st.length-1 ? "Nästa streck ▶" : "Spåra själv ✎";
+}
+let playTimer=null;
+function playAll(){
+  const it=WS.items[WS.i], st=STROKES[it.ch]; clearTimeout(playTimer);
+  const svg=baseSvg(); st.forEach(d=>svg.append(svgEl("path",{class:"sg guide",d})));
+  let i=0;
+  const nextStroke=()=>{
+    if(i>=st.length){ $("#wInfo").innerHTML=`${st.length} streck totalt. Tryck <b>Spåra själv</b> för att öva.`; return; }
+    const p=svgEl("path",{class:"sg done",d:st[i]}); svg.append(p);
+    const ms=Math.max(350,sample(st[i]).L*9); animatePath(p,ms); badge(svg,st[i],i+1);
+    $("#wInfo").innerHTML=`<b>Streck ${i+1} av ${st.length}</b>`;
+    i++; playTimer=setTimeout(nextStroke, ms+250);
+  };
+  nextStroke();
+}
+function startTrace(){
+  clearTimeout(playTimer);
+  const it=WS.items[WS.i];
+  WS.tracing=true;
+  runDrawing(it, {guide:true, onDone:(miss)=>{
+    $("#wInfo").innerHTML = miss===0 ? `<span class="ok">Snyggt! Helt rätt.</span>` : `<span class="ok">Klart!</span> ${miss} misstag på vägen.`;
+    speak(it.ch);
+    $("#wCtrl").innerHTML=`<div class="ctrl"><button class="btn ghost" id="tAgain">↻ Spåra igen</button><button class="btn" id="tNext">Nästa tecken ›</button></div>
+      <div class="ctrl"><button class="btn ghost" id="tBack">Visa streckordningen</button></div>`;
+    $("#tAgain").onclick=startTrace;
+    $("#tNext").onclick=()=>{ WS.i=(WS.i+1)%WS.items.length; learnChar(); };
+    $("#tBack").onclick=learnChar;
+  }});
+  $("#wCtrl").innerHTML=`<div class="ctrl"><button class="btn ghost" id="tBack">◀ Tillbaka till genomgången</button></div>`;
+  $("#tBack").onclick=learnChar;
+}
+
+/* --- shared drawing + checking --- */
+let drawState=null;
+function detachDraw(){ const pad=$("#wPad"); pad.onpointerdown=pad.onpointermove=pad.onpointerup=pad.onpointercancel=null; drawState=null; }
+function runDrawing(it, opt){
+  const st=STROKES[it.ch];
+  drawState={it, st, k:0, miss:0, missHere:0, opt, pts:null, line:null, offs:[]};
+  renderDrawing();
+  $("#wInfo").innerHTML = opt.guide ? `Rita streck 1 – börja vid den röda pricken.` : `Rita tecknet stort i rutan, ett streck i taget i rätt ordning.`;
+  const pad=$("#wPad"), svg=$("#wSvg");
+  const toPt=e=>{ const r=svg.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*109,(e.clientY-r.top)/r.height*109]; };
+  pad.onpointerdown=e=>{ if(!drawState||drawState.k>=st.length) return; e.preventDefault(); pad.setPointerCapture?.(e.pointerId);
+    drawState.pts=[toPt(e)]; drawState.line=svgEl("polyline",{class:"sg user",points:""}); svg.append(drawState.line); };
+  pad.onpointermove=e=>{ if(!drawState?.pts) return; e.preventDefault();
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e]; evs.forEach(ev=>drawState.pts.push(toPt(ev)));
+    drawState.line.setAttribute("points",drawState.pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" ")); };
+  const end=e=>{ if(!drawState?.pts) return; const pts=drawState.pts; drawState.pts=null;
+    if(plen(pts)<2 && drawState.st.length && sample(drawState.st[drawState.k]).L>=6){ drawState.line.remove(); return; }
+    submitStroke(pts); };
+  pad.onpointerup=end; pad.onpointercancel=end;
+}
+function renderDrawing(hint){
+  const {st,k,opt}=drawState, svg=baseSvg();
+  if(opt.guide) st.forEach((d,i)=>{ if(i>=k) svg.append(svgEl("path",{class:"sg guide",d})); });
+  st.forEach((d,i)=>{ if(i<k) svg.append(svgEl("path",{class:"sg done",d})); });
+  if(k<st.length && (opt.guide || hint)){
+    if(hint){ const p=svgEl("path",{class:"sg hintp",d:st[k]}); svg.append(p); animatePath(p); arrowAt(svg,st[k]); }
+    badge(svg,st[k],k+1,true);
+  }
+}
+// average offset of the strokes accepted so far: lets a slightly shifted drawing stay consistent
+function strokeShift(ds){
+  if(!ds.offs.length) return null;
+  const m=ds.offs.reduce((a,o)=>[a[0]+o[0]/ds.offs.length,a[1]+o[1]/ds.offs.length],[0,0]);
+  const c=v=>Math.max(-12,Math.min(12,v)); return [c(m[0]),c(m[1])];
+}
+function submitStroke(pts){
+  const ds=drawState, shift=strokeShift(ds), r=judge(pts, ds.st, ds.k, shift);
+  if(r.ok){
+    const cu=centroid(resample(pts)), ce=centroid(sample(ds.st[ds.k]).pts);
+    ds.offs.push([cu[0]-ce[0], cu[1]-ce[1]]);
+    ds.k++; ds.missHere=0; renderDrawing();
+    if(ds.k>=ds.st.length){ detachDraw(); ds.opt.onDone(ds.miss); return; }
+    $("#wInfo").innerHTML=`<span class="ok">Rätt!</span> Rita streck ${ds.k+1} av ${ds.st.length}.`;
+    return;
+  }
+  ds.miss++; ds.missHere++;
+  ds.line.setAttribute("class","sg user bad"); const bad=ds.line;
+  setTimeout(()=>{ bad.remove(); }, 650);
+  const msg = r.why==="dir" ? "Rätt streck, men åt fel håll. Börja i andra änden."
+    : r.why==="order" ? `Fel ordning – det där är streck ${r.j+1}. Rita streck ${ds.k+1} först.`
+    : r.why==="again" ? `Det strecket har du redan ritat. Nu kommer streck ${ds.k+1}.`
+    : "Inte riktigt – försök igen.";
+  const showHint = ds.opt.guide || ds.missHere>=2;
+  $("#wInfo").innerHTML=`<span class="err">${msg}</span>${showHint&&!ds.opt.guide?"<br><span class=\"sm\">Tips: se den röda linjen.</span>":""}`;
+  if(showHint) setTimeout(()=>renderDrawing(true), 650);
+}
+
+/* --- test: write from memory --- */
+function testChar(){
+  if(S.i>=S.qs.length){ show("result"); return finish(); }
+  const it=S.qs[S.i];
+  $("#wBar").style.width=(S.i/S.qs.length*100)+"%";
+  $("#wCount").textContent=`${S.i+1}/${S.qs.length}`;
+  $("#wPrompt").innerHTML=promptFor(it,"test");
+  const after=(ok, miss)=>{
+    mark(it, ok); if(ok) S.right++; else S.missed.push(it);
+    speak(it.ch);
+    const svg=baseSvg(); STROKES[it.ch].forEach(d=>svg.append(svgEl("path",{class:"sg done",d})));
+    $("#wInfo").innerHTML = !ok && miss<0 ? `Så här skrivs <b style="font-family:var(--jp)">${it.ch}</b>.`
+      : ok ? `<span class="ok">Perfekt – rätt ordning och riktning!</span>` : `<span class="err">Klart, men med ${miss} misstag.</span> Det här tecknet kommer tillbaka snart.`;
+    $("#wCtrl").innerHTML=`<div class="ctrl"><button class="btn" id="wNext">Nästa ›</button></div>`;
+    $("#wNext").onclick=()=>{ S.i++; testChar(); };
+  };
+  runDrawing(it, {guide:false, onDone:(miss)=>after(miss===0, miss)});
+  $("#wCtrl").innerHTML=`<div class="ctrl"><button class="btn ghost" id="wGive">Jag kan inte – visa</button></div>`;
+  $("#wGive").onclick=()=>{ detachDraw(); after(false,-1); };
+}
+$("#wQuit").onclick=()=>{ clearTimeout(playTimer); detachDraw(); show("home"); renderHome(); };
 
 renderHome();
 try{ if("speechSynthesis" in window) speechSynthesis.getVoices(); }catch(e){}
