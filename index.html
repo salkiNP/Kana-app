@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kana & Kanji</title>
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kana">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#faf7f2; --card:#ffffff; --ink:#1d1b19; --muted:#78716c; --line:#e7e2da;
+  --accent:#c8102e; --accent-soft:#fbe9ec; --ok:#2f7d4f; --ok-soft:#e5f3ea; --bad:#b42318; --bad-soft:#fdecea;
+  --jp:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP","Meiryo",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#161514; --card:#211f1d; --ink:#f3efe9; --muted:#a8a29e; --line:#35322f;
+    --accent:#ff5a6e; --accent-soft:#3a1d22; --ok:#5fc48a; --ok-soft:#1b3326; --bad:#ff7a6b; --bad-soft:#3d1f1b;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 28px)}
+h1{font-size:26px;margin:4px 0 2px;letter-spacing:-.01em}
+h1 span{font-family:var(--jp);color:var(--accent)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:15px}
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px;gap:3px;margin-bottom:16px}
+.seg button{flex:1;border:0;background:transparent;padding:10px 4px;border-radius:9px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg .jp{font-family:var(--jp);display:block;font-size:20px;font-weight:500}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.label{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.chip .jp{font-family:var(--jp)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.small{font-size:13px;color:var(--muted)}
+.linkbtn{border:0;background:none;color:var(--accent);font:inherit;font-size:14px;cursor:pointer;padding:4px}
+.modes{display:grid;grid-template-columns:1fr;gap:10px}
+.mode{display:flex;gap:14px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:16px;padding:14px 16px;font:inherit;cursor:pointer}
+.mode:active{transform:scale(.99)}
+.mode .ic{font-family:var(--jp);font-size:28px;width:44px;height:44px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.mode b{display:block}
+.mode small{color:var(--muted)}
+.mode[disabled]{opacity:.4;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
+.cell{font-family:var(--jp);font-size:20px;aspect-ratio:1;border-radius:9px;display:grid;place-items:center;background:var(--line);color:var(--ink)}
+.l0{background:var(--line);opacity:.55}.l1{background:#f6d6db;color:#5b1520}.l2{background:#f1c27d;color:#4a2d00}.l3{background:#cfe3a6;color:#2a3d07}.l4{background:#8fcf9f;color:#0c3a1c}.l5{background:#2f7d4f;color:#fff}
+@media (prefers-color-scheme:dark){.l1{background:#5a2a31;color:#ffd9de}.l2{background:#5c4318;color:#ffe2b0}.l3{background:#3e5220;color:#e2f3c3}.l4{background:#245c37;color:#d7f5df}}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted);align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+/* quiz */
+.top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.x{border:0;background:var(--line);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:18px;cursor:pointer;flex:none}
+.bar{flex:1;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar div{height:100%;background:var(--accent);width:0;transition:width .3s}
+.count{font-size:14px;color:var(--muted);min-width:48px;text-align:right}
+.prompt{background:var(--card);border:1px solid var(--line);border-radius:20px;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;margin-bottom:14px;position:relative}
+.big{font-family:var(--jp);font-size:min(30vw,128px);line-height:1.1}
+.bigtxt{font-size:34px;font-weight:700;text-align:center}
+.hint{color:var(--muted);font-size:14px;margin-top:6px;text-align:center}
+.speak{position:absolute;top:10px;right:10px;border:0;background:var(--line);border-radius:50%;width:38px;height:38px;font-size:17px;cursor:pointer}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:16px 8px;font:inherit;font-size:19px;font-weight:600;cursor:pointer;min-height:64px}
+.opt.jp{font-family:var(--jp);font-size:34px;font-weight:500}
+.opt.ok{border-color:var(--ok);background:var(--ok-soft);color:var(--ok)}
+.opt.bad{border-color:var(--bad);background:var(--bad-soft);color:var(--bad)}
+.opt:disabled{cursor:default}
+input.answer{width:100%;font:inherit;font-size:24px;text-align:center;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);outline:none}
+input.answer:focus{border-color:var(--accent)}
+input.answer.ok{border-color:var(--ok);background:var(--ok-soft)}
+input.answer.bad{border-color:var(--bad);background:var(--bad-soft)}
+.btn{display:block;width:100%;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:17px;padding:15px;border-radius:14px;cursor:pointer;margin-top:12px}
+.btn.ghost{background:var(--line);color:var(--ink)}
+.feedback{min-height:52px;text-align:center;margin-top:10px;font-size:15px}
+.feedback b{font-family:var(--jp)}
+.reveal{font-family:var(--jp);text-align:center;margin-top:8px}
+.reveal .rm{font-family:inherit;font-size:28px;font-weight:700}
+.reveal table{margin:8px auto 0;border-collapse:collapse;font-size:16px}
+.reveal td{padding:3px 8px;text-align:left}
+.reveal td:first-child{color:var(--muted);font-family:-apple-system,sans-serif;font-size:13px}
+.ex{display:grid;gap:6px;margin-top:12px;width:100%;max-width:380px;margin-inline:auto}
+.exw{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;
+  border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
+.exw .w{font-family:var(--jp);font-size:22px;grid-row:1/3}
+.exw .r{font-family:var(--jp);font-size:13px;color:var(--muted)}
+.exw .m{font-size:15px}
+.flip{display:flex;gap:10px}
+.flip .btn{margin-top:0}
+.res-big{font-size:54px;font-weight:800;text-align:center;margin:10px 0 0}
+.missed{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.missed span{font-family:var(--jp);font-size:22px;background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:4px 10px}
+.missed small{font-family:-apple-system,sans-serif;font-size:12px;margin-left:4px}
+.hidden{display:none!important}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HOME -->
+<section id="home">
+  <h1>Kana &amp; Kanji <span>練習</span></h1>
+  <p class="sub">Öva hiragana, katakana och kanji (JLPT N5).</p>
+
+  <div class="seg" id="setTabs">
+    <button data-set="hira"><span class="jp">あ</span>Hiragana</button>
+    <button data-set="kata"><span class="jp">ア</span>Katakana</button>
+    <button data-set="kanji"><span class="jp">日</span>Kanji</button>
+  </div>
+
+  <div class="card">
+    <div class="row"><p class="label">Vad vill du öva på?</p>
+      <span><button class="linkbtn" id="allOn">Alla</button><button class="linkbtn" id="allOff">Inga</button></span></div>
+    <div class="chips" id="groups"></div>
+    <p class="small" id="selCount" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <p class="label">Riktning</p>
+    <div class="seg" id="dirTabs" style="margin:0">
+      <button data-dir="fwd" id="dirFwd">あ → a</button>
+      <button data-dir="rev" id="dirRev">a → あ</button>
+    </div>
+  </div>
+
+  <div class="modes">
+    <button class="mode" data-mode="mc"><span class="ic">✓</span><span><b>Quiz</b><small>Välj rätt svar bland fyra – 20 frågor</small></span></button>
+    <button class="mode" data-mode="type" id="typeMode"><span class="ic">⌨︎</span><span><b>Skriv svaret</b><small>Skriv uttalet med vanliga bokstäver</small></span></button>
+    <button class="mode" data-mode="flash"><span class="ic">札</span><span><b>Flashkort</b><small>Vänd kortet och bedöm själv</small></span></button>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row"><p class="label">Dina framsteg</p><button class="linkbtn" id="reset">Nollställ</button></div>
+    <div class="grid" id="progress"></div>
+    <div class="legend"><span><i class="l0"></i>Ny</span><span><i class="l1"></i>Svår</span><span><i class="l3"></i>På väg</span><span><i class="l5"></i>Kan</span></div>
+  </div>
+  <footer>Tecken du svarar fel på kommer tillbaka oftare. Framstegen sparas på den här enheten.</footer>
+</section>
+
+<!-- QUIZ -->
+<section id="quiz" class="hidden">
+  <div class="top">
+    <button class="x" id="quit" aria-label="Avsluta">✕</button>
+    <div class="bar"><div id="barFill"></div></div>
+    <div class="count" id="count"></div>
+  </div>
+  <div class="prompt" id="prompt">
+    <button class="speak" id="speak" aria-label="Lyssna">🔊</button>
+    <div id="promptMain"></div>
+    <div class="hint" id="promptHint"></div>
+    <div class="reveal hidden" id="reveal"></div>
+  </div>
+  <div id="answerArea"></div>
+  <div class="feedback" id="feedback"></div>
+</section>
+
+<!-- RESULT -->
+<section id="result" class="hidden">
+  <div class="card" style="text-align:center;padding:28px 16px">
+    <p class="label">Resultat</p>
+    <p class="res-big" id="resScore"></p>
+    <p class="sub" id="resText" style="margin:6px 0 0"></p>
+    <div class="missed" id="resMissed"></div>
+  </div>
+  <button class="btn" id="again">Kör igen</button>
+  <button class="btn ghost" id="toHome">Till start</button>
+</section>
+</div>
+
+<script>
+/* ---------- DATA ---------- */
+const BASIC = [
+ ["Vokaler",[["あ","a"],["い","i"],["う","u"],["え","e"],["お","o"]]],
+ ["K",[["か","ka"],["き","ki"],["く","ku"],["け","ke"],["こ","ko"]]],
+ ["S",[["さ","sa"],["し","shi"],["す","su"],["せ","se"],["そ","so"]]],
+ ["T",[["た","ta"],["ち","chi"],["つ","tsu"],["て","te"],["と","to"]]],
+ ["N",[["な","na"],["に","ni"],["ぬ","nu"],["ね","ne"],["の","no"]]],
+ ["H",[["は","ha"],["ひ","hi"],["ふ","fu"],["へ","he"],["ほ","ho"]]],
+ ["M",[["ま","ma"],["み","mi"],["む","mu"],["め","me"],["も","mo"]]],
+ ["Y",[["や","ya"],["ゆ","yu"],["よ","yo"]]],
+ ["R",[["ら","ra"],["り","ri"],["る","ru"],["れ","re"],["ろ","ro"]]],
+ ["W + n",[["わ","wa"],["を","wo"],["ん","n"]]],
+];
+const DAKU = [
+ ["G",[["が","ga"],["ぎ","gi"],["ぐ","gu"],["げ","ge"],["ご","go"]]],
+ ["Z",[["ざ","za"],["じ","ji"],["ず","zu"],["ぜ","ze"],["ぞ","zo"]]],
+ ["D",[["だ","da"],["ぢ","ji"],["づ","zu"],["で","de"],["ど","do"]]],
+ ["B",[["ば","ba"],["び","bi"],["ぶ","bu"],["べ","be"],["ぼ","bo"]]],
+ ["P",[["ぱ","pa"],["ぴ","pi"],["ぷ","pu"],["ぺ","pe"],["ぽ","po"]]],
+];
+const YOON_BASE = [["き","ky"],["ぎ","gy"],["し","sh"],["じ","j"],["ち","ch"],["に","ny"],["ひ","hy"],["び","by"],["ぴ","py"],["み","my"],["り","ry"]];
+const YOON = YOON_BASE.flatMap(([k,r])=>[["ゃ","a"],["ゅ","u"],["ょ","o"]].map(([s,v])=>[k+s,r+v]));
+// alternative spellings accepted when typing
+const ALT = {shi:["si"],chi:["ti"],tsu:["tu"],fu:["hu"],ji:["zi","di"],zu:["du"],wo:["o"],n:["nn","n'"],
+  sha:["sya"],shu:["syu"],sho:["syo"],cha:["tya","cya"],chu:["tyu","cyu"],cho:["tyo","cyo"],ja:["jya","zya"],ju:["jyu","zyu"],jo:["jyo","zyo"]};
+
+const toKata = s => s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0)+0x60));
+
+// kanji: tecken | on-läsning | kun-läsning | betydelse
+const KANJI_GROUPS = [
+ ["Siffror",`一|イチ, イツ|ひと(つ)|ett
+二|ニ|ふた(つ)|två
+三|サン|みっ(つ)|tre
+四|シ|よん, よっ(つ)|fyra
+五|ゴ|いつ(つ)|fem
+六|ロク|むっ(つ)|sex
+七|シチ|なな|sju
+八|ハチ|やっ(つ)|åtta
+九|キュウ, ク|ここの(つ)|nio
+十|ジュウ|とお|tio
+百|ヒャク||hundra
+千|セン|ち|tusen
+万|マン, バン||tiotusen
+円|エン|まる(い)|yen, cirkel`],
+ ["Tid",`日|ニチ, ジツ|ひ, か|dag, sol
+月|ゲツ, ガツ|つき|måne, månad
+火|カ|ひ|eld
+水|スイ|みず|vatten
+木|モク, ボク|き|träd
+金|キン|かね|guld, pengar
+土|ド|つち|jord
+年|ネン|とし|år
+時|ジ|とき|tid, klockslag
+分|ブン, フン|わ(かる)|minut, del
+半|ハン|なか(ば)|halv
+週|シュウ||vecka
+今|コン|いま|nu
+午|ゴ||middag (kl. 12)
+前|ゼン|まえ|före, framför
+後|ゴ, コウ|あと, うし(ろ)|efter, bakom
+毎|マイ||varje
+間|カン, ケン|あいだ, ま|mellan`],
+ ["Riktning",`上|ジョウ|うえ, あ(がる)|upp, ovanpå
+下|カ, ゲ|した, さ(がる)|ner, under
+中|チュウ|なか|mitten, inuti
+外|ガイ|そと|utanför
+左|サ|ひだり|vänster
+右|ウ, ユウ|みぎ|höger
+東|トウ|ひがし|öst
+西|セイ, サイ|にし|väst
+南|ナン|みなみ|syd
+北|ホク|きた|nord`],
+ ["Människor",`人|ジン, ニン|ひと|människa
+男|ダン, ナン|おとこ|man
+女|ジョ, ニョ|おんな|kvinna
+子|シ|こ|barn
+父|フ|ちち|pappa
+母|ボ|はは|mamma
+友|ユウ|とも|vän
+先|セン|さき|före, tidigare
+生|セイ, ショウ|い(きる), う(まれる)|liv, födas
+学|ガク|まな(ぶ)|studera
+校|コウ||skola
+名|メイ, ミョウ|な|namn`],
+ ["Kropp",`口|コウ|くち|mun
+目|モク|め|öga
+耳|ジ|みみ|öra
+手|シュ|て|hand
+足|ソク|あし, た(りる)|fot, ben`],
+ ["Natur",`山|サン|やま|berg
+川|セン|かわ|flod
+天|テン|あめ, あま|himmel
+気|キ, ケ||ande, luft
+雨|ウ|あめ|regn
+花|カ|はな|blomma
+空|クウ|そら, から|himmel, tom`],
+ ["Stad & saker",`電|デン||elektricitet
+車|シャ|くるま|bil, fordon
+道|ドウ|みち|väg
+駅|エキ||station
+店|テン|みせ|affär
+国|コク|くに|land
+語|ゴ|かた(る)|språk, ord
+本|ホン|もと|bok, ursprung
+社|シャ|やしろ|företag, helgedom
+何|カ|なに, なん|vad`],
+ ["Adjektiv",`大|ダイ, タイ|おお(きい)|stor
+小|ショウ|ちい(さい), こ|liten
+高|コウ|たか(い)|hög, dyr
+安|アン|やす(い)|billig, trygg
+新|シン|あたら(しい)|ny
+古|コ|ふる(い)|gammal
+長|チョウ|なが(い)|lång
+白|ハク|しろ|vit
+多|タ|おお(い)|många
+少|ショウ|すく(ない), すこ(し)|få, lite`],
+ ["Verb",`行|コウ, ギョウ|い(く), おこな(う)|gå, åka
+来|ライ|く(る)|komma
+見|ケン|み(る)|se
+食|ショク|た(べる)|äta
+飲|イン|の(む)|dricka
+聞|ブン|き(く)|höra, fråga
+読|ドク|よ(む)|läsa
+書|ショ|か(く)|skriva
+話|ワ|はな(す), はなし|tala
+買|バイ|か(う)|köpa
+休|キュウ|やす(む)|vila
+出|シュツ|で(る), だ(す)|gå ut
+入|ニュウ|はい(る), い(れる)|gå in
+立|リツ|た(つ)|stå
+言|ゲン, ゴン|い(う)|säga
+会|カイ|あ(う)|möta`],
+];
+
+// exempelord: ord:läsning:betydelse; …
+const EX = {
+一:"一つ:ひとつ:en (sak);一月:いちがつ:januari", 二:"二つ:ふたつ:två (saker);二人:ふたり:två personer",
+三:"三つ:みっつ:tre (saker);三月:さんがつ:mars", 四:"四つ:よっつ:fyra (saker);四月:しがつ:april",
+五:"五つ:いつつ:fem (saker);五月:ごがつ:maj", 六:"六つ:むっつ:sex (saker);六月:ろくがつ:juni",
+七:"七つ:ななつ:sju (saker);七月:しちがつ:juli", 八:"八つ:やっつ:åtta (saker);八月:はちがつ:augusti",
+九:"九つ:ここのつ:nio (saker);九月:くがつ:september", 十:"十:とお:tio (saker);十月:じゅうがつ:oktober",
+百:"百円:ひゃくえん:100 yen;三百:さんびゃく:trehundra", 千:"千円:せんえん:1 000 yen;三千:さんぜん:tretusen",
+万:"一万:いちまん:tiotusen;万年筆:まんねんひつ:reservoarpenna", 円:"百円:ひゃくえん:100 yen;円い:まるい:rund",
+日:"日曜日:にちようび:söndag;毎日:まいにち:varje dag", 月:"月曜日:げつようび:måndag;今月:こんげつ:den här månaden",
+火:"火曜日:かようび:tisdag;花火:はなび:fyrverkeri", 水:"水曜日:すいようび:onsdag;水:みず:vatten",
+木:"木曜日:もくようび:torsdag;木:き:träd", 金:"金曜日:きんようび:fredag;お金:おかね:pengar",
+土:"土曜日:どようび:lördag;土:つち:jord", 年:"今年:ことし:i år;来年:らいねん:nästa år",
+時:"時間:じかん:tid;時計:とけい:klocka", 分:"五分:ごふん:fem minuter;分かる:わかる:förstå",
+半:"半分:はんぶん:hälften;三時半:さんじはん:halv fyra", 週:"今週:こんしゅう:den här veckan;週末:しゅうまつ:helg",
+今:"今:いま:nu;今日:きょう:idag", 午:"午前:ごぜん:förmiddag;午後:ごご:eftermiddag",
+前:"名前:なまえ:namn;駅前:えきまえ:framför stationen", 後:"後で:あとで:senare;午後:ごご:eftermiddag",
+毎:"毎日:まいにち:varje dag;毎朝:まいあさ:varje morgon", 間:"時間:じかん:tid;間:あいだ:mellan",
+上:"上:うえ:ovanpå;上手:じょうず:skicklig", 下:"下:した:under;地下鉄:ちかてつ:tunnelbana",
+中:"中:なか:inuti;中国:ちゅうごく:Kina", 外:"外:そと:utomhus;外国:がいこく:utlandet",
+左:"左:ひだり:vänster;左手:ひだりて:vänster hand", 右:"右:みぎ:höger;右手:みぎて:höger hand",
+東:"東:ひがし:öst;東京:とうきょう:Tokyo", 西:"西:にし:väst;関西:かんさい:Kansai-regionen",
+南:"南:みなみ:syd;南口:みなみぐち:södra utgången", 北:"北:きた:nord;北海道:ほっかいどう:Hokkaido",
+人:"一人:ひとり:en person;日本人:にほんじん:japan (person)", 男:"男の人:おとこのひと:man;男性:だんせい:man (formellt)",
+女:"女の人:おんなのひと:kvinna;女性:じょせい:kvinna (formellt)", 子:"子ども:こども:barn;女の子:おんなのこ:flicka",
+父:"お父さん:おとうさん:pappa;父:ちち:min pappa", 母:"お母さん:おかあさん:mamma;母:はは:min mamma",
+友:"友だち:ともだち:vän;友人:ゆうじん:vän (formellt)", 先:"先生:せんせい:lärare;先週:せんしゅう:förra veckan",
+生:"学生:がくせい:student;生まれる:うまれる:födas", 学:"学校:がっこう:skola;大学:だいがく:universitet",
+校:"学校:がっこう:skola;高校:こうこう:gymnasium", 名:"名前:なまえ:namn;有名:ゆうめい:berömd",
+口:"口:くち:mun;入口:いりぐち:ingång", 目:"目:め:öga;目薬:めぐすり:ögondroppar",
+耳:"耳:みみ:öra", 手:"手:て:hand;上手:じょうず:skicklig",
+足:"足:あし:fot, ben;足りる:たりる:räcka", 山:"山:やま:berg;富士山:ふじさん:berget Fuji",
+川:"川:かわ:flod;小川:おがわ:bäck", 天:"天気:てんき:väder;天国:てんごく:himlen, paradiset",
+気:"天気:てんき:väder;元気:げんき:pigg, frisk", 雨:"雨:あめ:regn;大雨:おおあめ:skyfall",
+花:"花:はな:blomma;花火:はなび:fyrverkeri", 空:"空:そら:himmel;空港:くうこう:flygplats",
+電:"電車:でんしゃ:tåg;電話:でんわ:telefon", 車:"車:くるま:bil;自転車:じてんしゃ:cykel",
+道:"道:みち:väg;北海道:ほっかいどう:Hokkaido", 駅:"駅:えき:station;駅前:えきまえ:framför stationen",
+店:"店:みせ:affär;店員:てんいん:butiksbiträde", 国:"国:くに:land;外国:がいこく:utlandet",
+語:"日本語:にほんご:japanska;英語:えいご:engelska", 本:"本:ほん:bok;日本:にほん:Japan",
+社:"会社:かいしゃ:företag;神社:じんじゃ:shintohelgedom", 何:"何:なに:vad;何時:なんじ:vad är klockan?",
+大:"大きい:おおきい:stor;大学:だいがく:universitet", 小:"小さい:ちいさい:liten;小学校:しょうがっこう:lågstadium",
+高:"高い:たかい:hög, dyr;高校:こうこう:gymnasium", 安:"安い:やすい:billig;安心:あんしん:trygghet",
+新:"新しい:あたらしい:ny;新聞:しんぶん:tidning", 古:"古い:ふるい:gammal;中古:ちゅうこ:begagnad",
+長:"長い:ながい:lång;社長:しゃちょう:vd", 白:"白い:しろい:vit;面白い:おもしろい:rolig, intressant",
+多:"多い:おおい:många;多分:たぶん:kanske", 少:"少し:すこし:lite;少ない:すくない:få",
+行:"行く:いく:gå, åka;銀行:ぎんこう:bank", 来:"来る:くる:komma;来年:らいねん:nästa år",
+見:"見る:みる:se;見物:けんぶつ:sightseeing", 食:"食べる:たべる:äta;食堂:しょくどう:matsal",
+飲:"飲む:のむ:dricka;飲み物:のみもの:dryck", 聞:"聞く:きく:höra, fråga;新聞:しんぶん:tidning",
+読:"読む:よむ:läsa;読書:どくしょ:läsning", 書:"書く:かく:skriva;辞書:じしょ:ordbok",
+話:"話す:はなす:tala;電話:でんわ:telefon", 買:"買う:かう:köpa;買い物:かいもの:shopping",
+休:"休む:やすむ:vila;休み:やすみ:ledighet", 出:"出る:でる:gå ut;出口:でぐち:utgång",
+入:"入る:はいる:gå in;入口:いりぐち:ingång", 立:"立つ:たつ:stå;国立:こくりつ:statlig",
+言:"言う:いう:säga;言葉:ことば:ord, språk", 会:"会う:あう:träffa;会社:かいしゃ:företag",
+};
+const parseEx = ch => (EX[ch]||"").split(";").filter(Boolean).map(s=>{ const [w,r,m]=s.split(":"); return {w,r,m}; });
+
+function buildSets(){
+  const kana = (conv, prefix) => {
+    const g = [];
+    BASIC.forEach(([n,items])=>g.push({name:n, def:true, items:items.map(([c,r])=>({id:prefix+c, ch:conv(c), r}))}));
+    DAKU.forEach(([n,items])=>g.push({name:n, def:false, daku:true, items:items.map(([c,r])=>({id:prefix+c, ch:conv(c), r}))}));
+    g.push({name:"Kombinationer (きゃ…)", def:false, items:YOON.map(([c,r])=>({id:prefix+c, ch:conv(c), r}))});
+    return g;
+  };
+  return {
+    hira:{kind:"kana", groups:kana(s=>s,"h:")},
+    kata:{kind:"kana", groups:kana(toKata,"k:")},
+    kanji:{kind:"kanji", groups:KANJI_GROUPS.map(([n,txt],i)=>({name:n, def:i<2, items:txt.trim().split("\n").map(l=>{
+      const [ch,on,kun,m]=l.split("|"); return {id:"j:"+ch, ch, on, kun, m, ex:parseEx(ch)};})}))}
+  };
+}
+const SETS = buildSets();
+
+/* ---------- STORAGE ---------- */
+const store = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+let prog = store.get("kk-progress",{});           // id -> {l:level 0-5, s:seen}
+let state = store.get("kk-state",{set:"hira", dir:"fwd", sel:{}});
+function selFor(set){
+  if(!state.sel[set]) state.sel[set] = SETS[set].groups.map(g=>g.def);
+  return state.sel[set];
+}
+const save = () => { store.set("kk-progress",prog); store.set("kk-state",state); };
+
+/* ---------- HELPERS ---------- */
+const $ = s => document.querySelector(s);
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];} return a; };
+const lvl = id => (prog[id]?.l) ?? 0;
+const isKanji = () => SETS[state.set].kind==="kanji";
+const answerOf = it => it.r ?? it.m;           // romaji or Swedish meaning
+function pool(){
+  const s = SETS[state.set], sel = selFor(state.set);
+  return s.groups.flatMap((g,i)=>sel[i]?g.items:[]);
+}
+function pickWeighted(items, n){
+  // items with low level are more likely; never-seen items get a boost
+  const w = items.map(it => { const p=prog[it.id]; return p ? Math.pow(6-p.l,2) : 20; });
+  const out=[], used=new Set();
+  while(out.length<n && used.size<items.length){
+    let tot=0; w.forEach((x,i)=>{ if(!used.has(i)) tot+=x; });
+    let r=Math.random()*tot, idx=0;
+    for(let i=0;i<items.length;i++){ if(used.has(i)) continue; r-=w[i]; if(r<=0){idx=i;break;} idx=i; }
+    used.add(idx); out.push(items[idx]);
+  }
+  return out;
+}
+function mark(it, ok){
+  const p = prog[it.id] || {l:0,s:0};
+  p.s++; p.l = ok ? Math.min(5,p.l+1) : Math.max(0, p.l>=3?1:0);
+  prog[it.id]=p; save();
+}
+function speak(text){
+  try{
+    if(!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang="ja-JP"; u.rate=0.8;
+    const v = speechSynthesis.getVoices().find(v=>v.lang && v.lang.startsWith("ja")); if(v) u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+const norm = s => s.trim().toLowerCase().replace(/\s+/g,"");
+function accepted(it){ const r=it.r; return [r, ...(ALT[r]||[])]; }
+
+/* ---------- HOME ---------- */
+function renderHome(){
+  document.querySelectorAll("#setTabs button").forEach(b=>b.classList.toggle("on", b.dataset.set===state.set));
+  const k = isKanji();
+  $("#dirFwd").textContent = k ? "日 → betydelse" : (state.set==="kata"?"ア → a":"あ → a");
+  $("#dirRev").textContent = k ? "betydelse → 日" : (state.set==="kata"?"a → ア":"a → あ");
+  document.querySelectorAll("#dirTabs button").forEach(b=>b.classList.toggle("on", b.dataset.dir===state.dir));
+  const tm = $("#typeMode"); tm.disabled = k;
+  tm.querySelector("small").textContent = k ? "Finns för hiragana och katakana" : "Skriv uttalet med vanliga bokstäver";
+
+  const sel = selFor(state.set), gEl = $("#groups"); gEl.innerHTML="";
+  SETS[state.set].groups.forEach((g,i)=>{
+    const b=document.createElement("button"); b.className="chip"+(sel[i]?" on":"");
+    const sample = g.items.slice(0, k?3:1).map(x=>x.ch).join("");
+    b.innerHTML = `<span class="jp">${sample}</span> ${g.name}`;
+    b.onclick=()=>{ sel[i]=!sel[i]; save(); renderHome(); };
+    gEl.appendChild(b);
+  });
+  const n = pool().length;
+  $("#selCount").textContent = n ? `${n} tecken valda` : "Välj minst en grupp för att börja";
+  document.querySelectorAll(".mode").forEach(m=>{ m.disabled = n===0 || (m.dataset.mode==="type" && k); });
+
+  const grid=$("#progress"); grid.innerHTML="";
+  SETS[state.set].groups.forEach(g=>g.items.forEach(it=>{
+    const c=document.createElement("div"); c.className="cell l"+lvl(it.id); c.textContent=it.ch;
+    c.title = answerOf(it); grid.appendChild(c);
+  }));
+}
+document.querySelectorAll("#setTabs button").forEach(b=>b.onclick=()=>{state.set=b.dataset.set; save(); renderHome();});
+document.querySelectorAll("#dirTabs button").forEach(b=>b.onclick=()=>{state.dir=b.dataset.dir; save(); renderHome();});
+$("#allOn").onclick=()=>{ state.sel[state.set]=SETS[state.set].groups.map(()=>true); save(); renderHome(); };
+$("#allOff").onclick=()=>{ state.sel[state.set]=SETS[state.set].groups.map(()=>false); save(); renderHome(); };
+$("#reset").onclick=()=>{
+  if(!confirmReset()) return;
+  Object.keys(prog).forEach(id=>{ if(SETS[state.set].groups.some(g=>g.items.some(i=>i.id===id))) delete prog[id]; });
+  save(); renderHome();
+};
+let resetArmed=false;
+function confirmReset(){ // two-tap confirm instead of a browser dialog
+  const b=$("#reset");
+  if(resetArmed){ resetArmed=false; b.textContent="Nollställ"; return true; }
+  resetArmed=true; b.textContent="Tryck igen för att nollställa";
+  setTimeout(()=>{ resetArmed=false; b.textContent="Nollställ"; },3000);
+  return false;
+}
+document.querySelectorAll(".mode").forEach(m=>m.onclick=()=>{ if(!m.disabled) start(m.dataset.mode); });
+
+/* ---------- SESSION ---------- */
+let S = null;
+function show(id){ ["home","quiz","result"].forEach(x=>$("#"+x).classList.toggle("hidden", x!==id)); window.scrollTo(0,0); }
+function start(mode){
+  const items = pool(); if(!items.length) return;
+  const n = Math.min(20, mode==="flash" ? items.length : Math.max(items.length, 10));
+  let qs = pickWeighted(items, Math.min(n, items.length));
+  while(qs.length < n) qs = qs.concat(pickWeighted(items, Math.min(n-qs.length, items.length)));
+  S = {mode, items, qs: shuffle(qs), i:0, right:0, missed:[], set:state.set, dir:state.dir};
+  show("quiz"); next();
+}
+function next(){
+  if(S.i >= S.qs.length) return finish();
+  const it = S.qs[S.i], k = isKanji(), fwd = S.dir==="fwd";
+  $("#barFill").style.width = (S.i/S.qs.length*100)+"%";
+  $("#count").textContent = `${S.i+1}/${S.qs.length}`;
+  $("#feedback").innerHTML=""; $("#reveal").classList.add("hidden"); $("#reveal").innerHTML="";
+  const pm=$("#promptMain"), ph=$("#promptHint");
+  if(fwd || S.mode==="type"){ pm.className="big"; pm.textContent=it.ch; ph.textContent = S.mode==="type" ? "Hur uttalas tecknet?" : (k?"Vad betyder tecknet?":"Hur uttalas tecknet?"); }
+  else { pm.className="bigtxt"; pm.textContent=answerOf(it); ph.textContent = k ? "Vilket kanji betyder detta?" : "Vilket tecken är detta?"; }
+  $("#speak").classList.toggle("hidden", !fwd && S.mode==="mc");
+  $("#speak").onclick=()=>speak(it.ch);
+  const area=$("#answerArea"); area.innerHTML="";
+  if(S.mode==="mc") renderMC(it, area);
+  else if(S.mode==="type") renderType(it, area);
+  else renderFlash(it, area);
+}
+function revealInfo(it){
+  const r=$("#reveal");
+  if(isKanji()){
+    r.innerHTML = `<div class="rm" style="font-family:-apple-system,sans-serif">${it.m}</div><table>
+      <tr><td>on</td><td>${it.on||"–"}</td></tr><tr><td>kun</td><td>${it.kun||"–"}</td></tr></table>
+      ${it.ex.length ? `<div class="ex">${it.ex.map((e,i)=>`<button class="exw" data-i="${i}"><span class="w">${e.w}</span><span class="r">${e.r}</span><span class="m">${e.m}</span></button>`).join("")}</div>` : ""}`;
+    r.querySelectorAll(".exw").forEach(b=>b.onclick=()=>speak(it.ex[+b.dataset.i].r));
+  } else r.innerHTML = `<div class="rm">${it.r}</div>`;
+  r.classList.remove("hidden");
+}
+function renderMC(it, area){
+  const fwd = S.dir==="fwd";
+  // distractors: same set, different answer; prefer same group size pool, fall back to all of set
+  let cand = S.items.filter(x=>answerOf(x)!==answerOf(it));
+  if(cand.length<3) cand = SETS[S.set].groups.flatMap(g=>g.items).filter(x=>answerOf(x)!==answerOf(it));
+  const seen=new Set(); const ds=[];
+  for(const x of shuffle(cand.slice())){ const a=answerOf(x); if(seen.has(a)) continue; seen.add(a); ds.push(x); if(ds.length===3) break; }
+  const opts = shuffle([it, ...ds]);
+  const wrap=document.createElement("div"); wrap.className="opts";
+  opts.forEach(o=>{
+    const b=document.createElement("button"); b.className="opt"+(fwd?"":" jp");
+    b.textContent = fwd ? answerOf(o) : o.ch;
+    b.onclick=()=>{
+      const ok = o===it;
+      wrap.querySelectorAll("button").forEach(x=>x.disabled=true);
+      b.classList.add(ok?"ok":"bad");
+      if(!ok) [...wrap.children][opts.indexOf(it)].classList.add("ok");
+      result(it, ok);
+    };
+    wrap.appendChild(b);
+  });
+  area.appendChild(wrap);
+}
+function renderType(it, area){
+  const inp=document.createElement("input"); inp.className="answer"; inp.placeholder="t.ex. ka";
+  inp.autocapitalize="off"; inp.autocomplete="off"; inp.spellcheck=false; inp.setAttribute("autocorrect","off");
+  const b=document.createElement("button"); b.className="btn"; b.textContent="Svara";
+  let done=false;
+  const submit=()=>{
+    if(done){ S.i++; next(); return; }
+    if(!norm(inp.value)) return;
+    done=true; const ok = accepted(it).includes(norm(inp.value));
+    inp.classList.add(ok?"ok":"bad"); inp.readOnly=true; b.textContent="Nästa";
+    result(it, ok, true);
+  };
+  b.onclick=submit; inp.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); submit(); } };
+  area.append(inp,b); setTimeout(()=>inp.focus(),50);
+}
+function renderFlash(it, area){
+  const b=document.createElement("button"); b.className="btn"; b.textContent="Visa svaret";
+  b.onclick=()=>{
+    if(S.dir==="rev"){ $("#promptMain").className="big"; $("#promptMain").textContent=it.ch; $("#promptHint").textContent=""; }
+    revealInfo(it); speak(it.ch); area.innerHTML="";
+    const f=document.createElement("div"); f.className="flip";
+    const no=document.createElement("button"); no.className="btn ghost"; no.textContent="✗ Kunde inte";
+    const yes=document.createElement("button"); yes.className="btn"; yes.textContent="✓ Kunde";
+    no.onclick=()=>{ mark(it,false); S.missed.push(it); S.i++; next(); };
+    yes.onclick=()=>{ mark(it,true); S.right++; S.i++; next(); };
+    f.append(no,yes); area.appendChild(f);
+  };
+  area.appendChild(b);
+}
+function result(it, ok, manualNext){
+  mark(it, ok);
+  if(ok) S.right++; else S.missed.push(it);
+  const fb=$("#feedback");
+  if(ok){ fb.innerHTML = `<span style="color:var(--ok);font-weight:700">Rätt!</span>`; }
+  else { fb.innerHTML = `<span style="color:var(--bad);font-weight:700">Fel</span> – <b>${it.ch}</b> = ${answerOf(it)}`; }
+  if(isKanji()) revealInfo(it);
+  if(S.dir==="fwd" || S.mode==="type") speak(it.ch);
+  if(manualNext) return;
+  if(isKanji()){
+    const b=document.createElement("button"); b.className="btn"; b.textContent="Nästa";
+    b.onclick=()=>{ S.i++; next(); }; $("#answerArea").appendChild(b);
+  } else setTimeout(()=>{ S.i++; next(); }, ok ? 700 : 1700);
+}
+function finish(){
+  $("#barFill").style.width="100%";
+  const pct = Math.round(S.right/S.qs.length*100);
+  $("#resScore").textContent = `${S.right}/${S.qs.length}`;
+  $("#resText").textContent = pct===100 ? "Perfekt! 完璧！" : pct>=80 ? "Riktigt bra! よくできました" : pct>=50 ? "Bra jobbat – fortsätt öva!" : "Det här är svårt – varje runda hjälper!";
+  const uniq=[...new Map(S.missed.map(x=>[x.id,x])).values()];
+  $("#resMissed").innerHTML = uniq.length ? uniq.map(x=>`<span>${x.ch}<small>${answerOf(x)}</small></span>`).join("") : "";
+  show("result");
+}
+$("#quit").onclick=()=>{ show("home"); renderHome(); };
+$("#again").onclick=()=>start(S.mode);
+$("#toHome").onclick=()=>{ show("home"); renderHome(); };
+
+renderHome();
+try{ if("speechSynthesis" in window) speechSynthesis.getVoices(); }catch(e){}
+try{ if("serviceWorker" in navigator && location.protocol==="https:" && window.top===window.self) navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){}
+</script>
+</body>
+</html>
